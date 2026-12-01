@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#191233">
+  <meta name="description" content="塔罗小馆 · 在线抽牌与牌义参考">
+  <title>塔罗小馆 · 抽牌与牌义</title>
+  <style>
+/* 塔罗小馆 · 移动端优先 · 暗色神秘主题 */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #191233;
+  --bg2: #241a45;
+  --panel: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.14);
+  --gold: #e6c26a;
+  --gold-dim: #b99855;
+  --text: #efe9f7;
+  --muted: #a99fc4;
+  --radius: 14px;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(122, 82, 214, 0.35), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(64, 142, 214, 0.18), transparent 55%),
+    linear-gradient(160deg, var(--bg2), var(--bg) 55%);
+  background-attachment: fixed;
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.65;
+}
+
+body.lock { overflow: hidden; }
+
+/* ── 头部 ── */
+.site-header { text-align: center; padding: 34px 16px 10px; }
+.site-header .moon { font-size: 34px; color: var(--gold); opacity: 0.9; }
+.site-header h1 { font-size: 30px; letter-spacing: 6px; font-weight: 600; color: var(--gold); text-shadow: 0 0 24px rgba(230, 194, 106, 0.35); }
+.site-header .sub { color: var(--muted); font-size: 13px; margin-top: 4px; letter-spacing: 1px; }
+
+.wrap { max-width: 760px; margin: 0 auto; padding: 12px 14px 40px; }
+
+/* ── 面板 ── */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 16px; margin-bottom: 18px; backdrop-filter: blur(6px); }
+.panel h2 { font-size: 15px; color: var(--gold); letter-spacing: 2px; margin: 16px 0 10px; font-weight: 600; }
+.panel h2:first-child { margin-top: 0; }
+
+/* 牌阵 chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--line); background: transparent; color: var(--text);
+  border-radius: 999px; padding: 8px 15px; font-size: 14px; cursor: pointer;
+  transition: all 0.2s; -webkit-tap-highlight-color: transparent;
+}
+.chip.active { background: var(--gold); border-color: var(--gold); color: #2b1d05; font-weight: 600; box-shadow: 0 0 16px rgba(230, 194, 106, 0.4); }
+
+/* 输入与按钮 */
+#question, #sig-value {
+  width: 100%; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line);
+  border-radius: 10px; color: var(--text); padding: 12px 14px; font-size: 15px; outline: none;
+}
+#question:focus, #sig-value:focus { border-color: var(--gold); }
+#question::placeholder, #sig-value::placeholder { color: #6f6690; }
+#sig-value { margin-top: 10px; border-color: rgba(230, 194, 106, 0.4); }
+
+.draw-btn {
+  display: block; width: 100%; margin: 18px 0 10px; padding: 14px;
+  background: linear-gradient(135deg, #e6c26a, #c89b3f);
+  border: none; border-radius: 12px; color: #2b1d05; font-size: 17px; font-weight: 700;
+  letter-spacing: 3px; cursor: pointer; box-shadow: 0 6px 22px rgba(230, 194, 106, 0.3);
+  -webkit-tap-highlight-color: transparent; transition: transform 0.15s, box-shadow 0.15s;
+}
+.draw-btn:active { transform: scale(0.98); }
+.draw-btn.ghost { background: transparent; border: 1px solid var(--gold-dim); color: var(--gold); box-shadow: none; font-size: 15px; }
+
+.quiet { color: var(--muted); font-size: 12px; text-align: center; }
+.quiet.left { text-align: left; margin-top: 4px; }
+
+/* ── 结果区 ── */
+.draw-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.meta-chip { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; word-break: break-all; }
+.flip-hint { color: var(--muted); font-size: 13px; text-align: center; margin-bottom: 14px; }
+
+/* 牌卡网格 */
+.cards-grid { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 6px 0 14px; }
+.card { width: 118px; height: 206px; perspective: 900px; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards; animation-delay: calc(var(--i) * 0.09s); }
+@media (min-width: 560px) { .card { width: 130px; height: 228px; } }
+
+@keyframes deal {
+  from { opacity: 0; transform: translateY(46px) rotate(6deg) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+
+.card-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.65s cubic-bezier(0.25, 0.8, 0.3, 1); }
+.card.flipped .card-inner { transform: rotateY(180deg); }
+
+.card-face {
+  position: absolute; inset: 0; border-radius: 10px;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 1px solid var(--line); overflow: hidden;
+}
+
+/* 牌背 */
+.card-back {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(230, 194, 106, 0.16), transparent 42%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.03) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg, #2d2157, #1b1238);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.card-back::before { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(230, 194, 106, 0.35); border-radius: 7px; }
+.back-star { color: var(--gold); font-size: 30px; text-shadow: 0 0 14px rgba(230, 194, 106, 0.7); }
+
+/* 牌面 */
+.card-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(170deg, #2c2157, #1d133c);
+  border-color: var(--ec, var(--gold));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  padding: 10px 6px;
+}
+.card-front::before { content: ""; position: absolute; inset: 7px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 6px; }
+.front-el { color: var(--ec, var(--gold)); font-size: 13px; letter-spacing: 2px; }
+.front-name { color: var(--text); font-size: 19px; font-weight: 700; margin: 6px 0; writing-mode: vertical-rl; letter-spacing: 3px; }
+.front-ori { font-size: 11px; color: #9adc8f; border: 1px solid rgba(154, 220, 143, 0.5); border-radius: 999px; padding: 2px 9px; }
+.front-ori.rev { color: #ffb3ab; border-color: rgba(255, 179, 171, 0.5); }
+
+/* 总览列表 */
+.summary { list-style: none; display: grid; gap: 8px; }
+.summary-item {
+  display: flex; align-items: center; gap: 10px; background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: border-color 0.2s;
+}
+.summary-item:active { border-color: var(--gold); }
+.sum-pos { flex: none; color: var(--gold); font-size: 13px; min-width: 62px; }
+.sum-name { color: var(--text); font-size: 14px; }
+
+/* ── 总览 + 参考解读双栏 ── */
+.readout { display: grid; gap: 16px; margin-top: 4px; }
+@media (min-width: 640px) { .readout { grid-template-columns: 1fr 1.5fr; align-items: start; } }
+
+.interp-item {
+  background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 10px; scroll-margin: 90px;
+}
+.interp-item.flash { animation: flash 1.2s ease; }
+@keyframes flash {
+  0%, 60% { border-color: var(--gold); box-shadow: 0 0 18px rgba(230, 194, 106, 0.35); }
+  100% { border-color: var(--line); box-shadow: none; }
+}
+.interp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; }
+.interp-pos { flex: none; color: var(--gold); font-size: 12px; border: 1px solid var(--gold-dim); border-radius: 999px; padding: 2px 10px; }
+.interp-name { font-size: 15px; font-weight: 700; }
+.interp-meta { color: var(--muted); font-size: 12px; margin: 4px 0 6px; }
+.interp-label { display: block; color: var(--gold); font-size: 12px; letter-spacing: 1px; margin-bottom: 2px; }
+.interp-label.rev { color: #ffb3ab; }
+.interp-meaning { font-size: 14px; margin-bottom: 8px; }
+.interp-ref {
+  font-size: 14px; color: var(--text); background: rgba(230, 194, 106, 0.06);
+  border-left: 3px solid var(--gold); padding: 10px 12px; border-radius: 0 8px 8px 0;
+}
+
+/* ── 结论栏 ── */
+.conclusion {
+  margin-top: 20px; background: linear-gradient(160deg, rgba(230, 194, 106, 0.1), rgba(230, 194, 106, 0.03));
+  border: 1px solid rgba(230, 194, 106, 0.35); border-radius: var(--radius); padding: 18px 16px;
+}
+.conclusion h2 { text-align: center; margin: 0 0 12px !important; font-size: 16px !important; }
+.conclusion-p { font-size: 14px; margin-bottom: 10px; }
+.conclusion-p:last-child { color: var(--muted); font-size: 13px; margin-bottom: 0; }
+
+/* ── 页脚 ── */
+.site-footer { text-align: center; padding: 8px 16px 26px; color: #6f6690; font-size: 11px; }
+
+</style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="moon">☾</div>
+    <h1>塔罗小馆</h1>
+    <p class="sub">抽一张牌，看看当下能量 · 手机友好</p>
+  </header>
+
+  <main class="wrap">
+
+    <!-- 抽牌设置 -->
+    <section class="panel setup" id="setup">
+      <h2>选择牌阵</h2>
+      <div class="chips" id="spread-chips"></div>
+      <h2>想一个具体的问题（可选）</h2>
+      <input type="text" id="question" maxlength="60" placeholder="例如：我最近三个月的事业走向">
+      <h2>选择指示物（可选）</h2>
+      <p class="quiet left">桌上有三堆牌，分别由「数字」「物品」「食物」守护。选中你的指示物，抽牌将从对应那堆进行——你的选择会混入随机种子。</p>
+      <div class="chips" id="sig-chips"></div>
+      <input type="text" id="sig-value" maxlength="20" hidden>
+      <button class="draw-btn" id="draw-btn">✦ 开始抽牌 ✦</button>
+      <p class="quiet">牌面随机生成（含 seed、时段因子与指示物，可复现）。塔罗是镜子：它照出当下能量，未来由你的选择书写。</p>
+    </section>
+
+    <!-- 抽牌结果 -->
+    <section class="panel result" id="result-area" hidden>
+      <div class="draw-meta" id="draw-meta"></div>
+      <p class="flip-hint" id="flip-hint"></p>
+      <div class="cards-grid" id="cards-grid"></div>
+      <div class="readout">
+        <div class="readout-col">
+          <h2>牌阵总览</h2>
+          <ul class="summary" id="summary-list"></ul>
+        </div>
+        <div class="readout-col">
+          <h2>参考解读</h2>
+          <div id="interp-list"></div>
+        </div>
+      </div>
+      <div class="conclusion">
+        <h2>✦ 结论 · 整体能量 ✦</h2>
+        <div id="conclusion-body"></div>
+      </div>
+      <button class="draw-btn ghost" onclick="location.reload()">重新抽牌</button>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>牌义依据 tarot skill 纪律整理 · 仅供自我探索与娱乐参考，不构成任何决策建议</p>
+  </footer>
+
+  <script>
+/* 78 张塔罗牌义数据：依据 tarot skill 的牌义纪律
+   花色：权杖火=行动/创造；圣杯水=情感/关系；宝剑风=思维/冲突；星币土=身体/金钱/技能
+   数字：Ace种子 2选择 3初果 4稳定/停滞 5冲突 6恢复 7考验 8加速/精进 9临完成 10完成/过载
+   宫廷：侍从学习 骑士行动 皇后滋养 国王掌控
+   大阿卡纳按愚人之旅：0-7建身份 8-14内在修正 15-21阴影/崩塌/疗愈/整合
+   逆位按：阻塞、过度、内化、延迟或反转 */
+window.CARDS_DATA = [
+  // ───────── 大阿卡纳（22）─────────
+  { n: "愚者", arc: "major", el: "风", stage: "0 · 建身份", kw: ["新的开始", "天真", "冒险"],
+    up: "新的开始：带着天真与信任迈出第一步，前路未知但自由。",
+    down: "出发被推迟：犹豫、鲁莽或害怕未知，把冒险拖成空想。",
+    interp: "愚者告诉你：恋爱也好、人生也好，最轻的一步最有力。别等准备好，先迈出去。" },
+  { n: "魔术师", arc: "major", el: "风", stage: "1 · 建身份", kw: ["资源整合", "行动创造", "意志"],
+    up: "手中已有全部资源：想法、能力与意志，可以开始创造了。",
+    down: "空谈或散乱：有本事却用不出来，或只想不做。",
+    interp: "提醒你盘点已有的资源并动手——你不是缺牌，是缺「开始」这个动作。" },
+  { n: "女祭司", arc: "major", el: "水", stage: "2 · 建身份", kw: ["直觉", "潜意识", "静观"],
+    up: "静观与直觉：答案在潜意识里，需要独处聆听。",
+    down: "忽略直觉：过度用脑分析，或藏着不说心里话。",
+    interp: "有些事不需要更多信息，需要安静。睡前写三行感受，比再问十个人有用。" },
+  { n: "女皇", arc: "major", el: "土", stage: "3 · 建身份", kw: ["丰盛", "滋养", "母性创造"],
+    up: "丰盛与滋养：被爱与被照顾的能量，创造力开花。",
+    down: "过度付出或枯竭：给了太多，忘了喂饱自己。",
+    interp: "把想给别人的温柔先给自己。你放松的样子，比紧绷的样子更有吸引力。" },
+  { n: "皇帝", arc: "major", el: "火", stage: "4 · 建身份", kw: ["秩序", "结构", "掌控"],
+    up: "秩序与掌控：设定边界、建立结构，稳稳推进。",
+    down: "控制过度或缺乏自律：要么抓太紧，要么散成一团。",
+    interp: "关系需要框架：作息、承诺、边界。先管理好自己的生活，才有位置容纳另一个人。" },
+  { n: "教皇", arc: "major", el: "土", stage: "5 · 建身份", kw: ["传统", "教导", "信念"],
+    up: "传统与指引：可求教可信赖的人，或遵循一套信念。",
+    down: "教条与盲从：被「应该」绑架，或抗拒所有经验。",
+    interp: "长辈与经验不是敌人也不是圣经。听建议，但最后由你盖章。" },
+  { n: "恋人", arc: "major", el: "风", stage: "6 · 建身份", kw: ["选择", "结合", "价值一致"],
+    up: "选择与结合：价值一致的连接，心与脑对齐的选择。",
+    down: "选择卡住：回避决定，或在两个选项间摇摆。",
+    interp: "拖着的选择本身也是一种选择——它在替你决定。把「要不要主动」变成「哪一步先做」。" },
+  { n: "战车", arc: "major", el: "水", stage: "7 · 建身份", kw: ["意志", "胜利", "驾驭矛盾"],
+    up: "意志驾驭矛盾：即使两股力拉扯，也能驶向目标。",
+    down: "失控或方向不明：马力十足，却不知开往哪。",
+    interp: "先定目的地，再踩油门。把「想恋爱」具体成一个可见的人或场合。" },
+  { n: "力量", arc: "major", el: "火", stage: "8 · 内在修正", kw: ["温柔勇气", "耐心", "自信"],
+    up: "温柔的勇气：不靠压制，靠耐心与自信驯服局面。",
+    down: "自我怀疑：被恐惧或情绪压住，觉得自己不够。",
+    interp: "你不需要变成另一个人。被喜欢的前提，是你先不讨厌自己现在的样子。" },
+  { n: "隐士", arc: "major", el: "土", stage: "9 · 内在修正", kw: ["独处", "内省", "寻真"],
+    up: "独处与内省：退一步找自己的灯，照亮真实的需求。",
+    down: "孤立：把独处变成封闭，或怕见人。",
+    interp: "独处是充电不是躲藏。想清楚「我要什么样的关系」，比盲目遇见谁更重要。" },
+  { n: "命运之轮", arc: "major", el: "火", stage: "10 · 内在修正", kw: ["转折", "周期", "机缘"],
+    up: "转机与机缘：齿轮转动，新的人与机会进入轨道。",
+    down: "时机未到或抗拒变化：强求节奏，或不接招。",
+    interp: "能做的不是推轮子，是保持在场。多出现在人群里，轮子才好找到你。" },
+  { n: "正义", arc: "major", el: "风", stage: "11 · 内在修正", kw: ["公正", "因果", "权衡"],
+    up: "公正与因果：如实评估，付出与回报正在结算。",
+    down: "失衡：要么委屈自己，要么亏欠别人。",
+    interp: "关系的账要算清：你给的、你要的，摊开来说。含糊是最大的成本。" },
+  { n: "倒吊人", arc: "major", el: "水", stage: "12 · 内在修正", kw: ["换角度", "暂停", "牺牲"],
+    up: "换角度与暂停：停下不是失败，是换个视角看全貌。",
+    down: "无谓牺牲或拖延：用「等」逃避行动。",
+    interp: "暂停要有期限。给自己一个明确的复盘日，过了那天就做决定。" },
+  { n: "死神", arc: "major", el: "水", stage: "13 · 内在修正", kw: ["结束", "转化", "断舍离"],
+    up: "结束与转化：旧模式落幕，为新的空间让路。",
+    down: "抗拒结束：拖着早已变味的东西不放。",
+    interp: "有些等待该入土为安——比如「等 ta 回头」。清理了，才有位置给新人。" },
+  { n: "节制", arc: "major", el: "火", stage: "14 · 内在修正", kw: ["调和", "耐心", "中庸"],
+    up: "调和与耐心：不同能量混合出平衡，节奏刚刚好。",
+    down: "失衡或急于求成：要么用力过猛，要么完全不动。",
+    interp: "感情不是冲刺。每天一点点靠近，比一次猛攻更长久。" },
+  { n: "恶魔", arc: "major", el: "土", stage: "15 · 阴影", kw: ["欲望", "束缚", "执念"],
+    up: "欲望与束缚：看清是什么锁住了你——习惯、执念或恐惧。",
+    down: "挣脱或放纵：正在破链，或沉溺其中。",
+    interp: "「等」可能也是一种上瘾：它安全。诚实问问自己：我是不是在用等待躲避失败。" },
+  { n: "高塔", arc: "major", el: "火", stage: "16 · 崩塌", kw: ["突变", "崩塌", "释放"],
+    up: "突然崩塌：旧假设碎掉，反而是解脱的开始。",
+    down: "延迟的崩解：勉强支撑摇摇欲坠的结构。",
+    interp: "如果某个幻想（比如「爱情会自己来」）注定要塌，早点塌是福气。" },
+  { n: "星星", arc: "major", el: "风", stage: "17 · 疗愈", kw: ["希望", "疗愈", "指引"],
+    up: "希望与疗愈：伤后重新相信，未来有光。",
+    down: "失望或信心流失：觉得没戏了，想放弃。",
+    interp: "先修复对自己的期待。你不需要「被拯救」，只需要被看见——先看见自己。" },
+  { n: "月亮", arc: "major", el: "水", stage: "18 · 疗愈", kw: ["迷雾", "不安", "潜意识"],
+    up: "迷雾与不安：看不清也正常，别在夜里做重大判断。",
+    down: "迷雾渐散或过度焦虑：真相浮现，或自己吓自己。",
+    interp: "暧昧期的忐忑是常态。给模糊以时间，但给自己底线。" },
+  { n: "太阳", arc: "major", el: "火", stage: "19 · 疗愈", kw: ["喜悦", "生命力", "坦荡"],
+    up: "喜悦与生命力：坦荡地发光，好事自然靠近。",
+    down: "快乐受阻或过度乐观：怕太开心，或选择性看不见问题。",
+    interp: "快乐本身就有吸引力。去晒晒太阳、见见朋友，状态会替你说话。" },
+  { n: "审判", arc: "major", el: "火", stage: "20 · 整合", kw: ["觉醒", "召唤", "复盘重生"],
+    up: "觉醒与召唤：复盘过去，听见内心的召唤并回应。",
+    down: "自我批判或拒绝改变：把评判当审判，拒绝翻篇。",
+    interp: "过去的失败不是你的案底。把它改成经验，然后站上新的起点。" },
+  { n: "世界", arc: "major", el: "土", stage: "21 · 整合", kw: ["完成", "圆满", "新循环"],
+    up: "圆满与完成：一个周期闭合，你已准备好进入新阶段。",
+    down: "临门一脚：差一点完成，或舍不得旧循环。",
+    interp: "你和「准备好」之间只剩最后一小步。把它走完，世界会回应。" },
+
+  // ───────── 权杖（火 · 行动/创造）─────────
+  { n: "权杖一", arc: "minor", suit: "权杖", el: "火", num: "Ace · 种子", kw: ["新冲动", "激情", "点燃"],
+    up: "新冲动的种子：想做点什么、想见谁的火苗燃起。",
+    down: "火苗被压：有冲动却不敢点燃。",
+    interp: "别灭掉这个冲动。48 小时内为它做一件具体的小事。" },
+  { n: "权杖二", arc: "minor", suit: "权杖", el: "火", num: "二 · 选择", kw: ["规划", "方向", "远见"],
+    up: "规划方向：手握地图，选择接下来往哪走。",
+    down: "举棋不定：计划太多，脚步为零。",
+    interp: "地图看够了就该出发。选一条最近的路先走。" },
+  { n: "权杖三", arc: "minor", suit: "权杖", el: "火", num: "三 · 初果", kw: ["扩张", "回音", "进展"],
+    up: "初见成果：行动带来回音，远方有了进展。",
+    down: "回音延迟：做了却没反馈，容易气馁。",
+    interp: "你已经埋了种子，给它一点时间，也继续补种。" },
+  { n: "权杖四", arc: "minor", suit: "权杖", el: "火", num: "四 · 稳定", kw: ["安顿", "庆祝", "小圆满"],
+    up: "安顿与庆祝：稳定的小圆满，适合把重要的人带进生活。",
+    down: "根基不稳：热闹是表面的，里子没落实。",
+    interp: "恋爱需要场合。主动组织一次聚会，你的主场你作主。" },
+  { n: "权杖五", arc: "minor", suit: "权杖", el: "火", num: "五 · 冲突", kw: ["竞争", "摩擦", "拉扯"],
+    up: "竞争与摩擦：多方拉扯，各说各话。",
+    down: "内耗或回避冲突：把战场搬进心里。",
+    interp: "冲突不可怕，怕的是憋着。把意见摆到桌面上说清楚。" },
+  { n: "权杖六", arc: "minor", suit: "权杖", el: "火", num: "六 · 恢复", kw: ["胜利", "认可", "掌声"],
+    up: "胜利与被认可：你做的事被看见，掌声属于你。",
+    down: "认可延迟或自傲：努力没被看见，或功劳心太重。",
+    interp: "先为自己庆功。自我认可是别人认可的前奏。" },
+  { n: "权杖七", arc: "minor", suit: "权杖", el: "火", num: "七 · 考验", kw: ["坚守", "不退让", "扛压"],
+    up: "坚守立场：一个人扛住多方压力，不退让。",
+    down: "疲惫或放弃：撑得太久，想认输。",
+    interp: "坚持值得，但也要学会求助。让人帮你是关系的入口。" },
+  { n: "权杖八", arc: "minor", suit: "权杖", el: "火", num: "八 · 加速", kw: ["快速推进", "消息", "窗口"],
+    up: "加速推进：消息、机会快速飞来，节奏加快。",
+    down: "拖延或刹车：该推进的卡在审批。",
+    interp: "别错过窗口。最近几天回复消息、赴约都别拖。" },
+  { n: "权杖九", arc: "minor", suit: "权杖", el: "火", num: "九 · 临完成", kw: ["带伤坚持", "最后一段", "防守"],
+    up: "带伤坚持：快到最后了，累但还没垮。",
+    down: "绷不住：防备心太重，累到想撤退。",
+    interp: "最后一段最累。降低一点期待，但别退出牌桌。" },
+  { n: "权杖十", arc: "minor", suit: "权杖", el: "火", num: "十 · 过载", kw: ["负担", "减负", "扛太多"],
+    up: "负担过重：一个人扛了太多，需要减负。",
+    down: "终于放下：学会卸担子，或彻底摆烂。",
+    interp: "把「必须脱单」的压力卸掉一半，轻装上阵反而走得快。" },
+  { n: "权杖侍从", arc: "minor", suit: "权杖", el: "火", num: "侍从 · 学习", kw: ["好奇", "热情", "尝试"],
+    up: "热情学习：像新手一样好奇、愿意尝试。",
+    down: "三分钟热度：兴趣来得快，去得也快。",
+    interp: "用玩的心态去认识人，别一上来就背「找对象」的包袱。" },
+  { n: "权杖骑士", arc: "minor", suit: "权杖", el: "火", num: "骑士 · 行动", kw: ["冒险", "冲刺", "真诚"],
+    up: "行动冒险：冲动但真诚地奔向目标。",
+    down: "莽撞或停滞：冲太快吓到人，或油门踩不动。",
+    interp: "勇气要配点节奏。主动一次，留一点空间给对方回应。" },
+  { n: "权杖皇后", arc: "minor", suit: "权杖", el: "火", num: "皇后 · 滋养", kw: ["自信", "魅力", "敢表达"],
+    up: "自信魅力：自带光芒，敢爱敢表达。",
+    down: "热情受阻：火被浇过，不敢再亮出来。",
+    interp: "你的热情不是负担。把喜欢说出口，是最有效率的试探。" },
+  { n: "权杖国王", arc: "minor", suit: "权杖", el: "火", num: "国王 · 掌控", kw: ["愿景", "主导", "定调"],
+    up: "领导愿景：清楚自己要什么，带节奏推进。",
+    down: "独断或畏缩：要么只发号施令，要么不敢主导。",
+    interp: "关系中你也可以定调。先想好你要的相处方式，再邀请对方加入。" },
+
+  // ───────── 圣杯（水 · 情感/关系）─────────
+  { n: "圣杯一", arc: "minor", suit: "圣杯", el: "水", num: "Ace · 种子", kw: ["心动", "打开", "萌芽"],
+    up: "情感种子：心门打开，新的好感正在萌芽。",
+    down: "心门紧闭：想爱又怕被拒绝。",
+    interp: "先允许自己心动。心动不是承诺，只是信号。" },
+  { n: "圣杯二", arc: "minor", suit: "圣杯", el: "水", num: "二 · 选择", kw: ["双向", "靠近", "互惠"],
+    up: "双向连接：平等地给予与接收，彼此靠近。",
+    down: "单箭头或失衡：一头热，或账算不平。",
+    interp: "健康的关系是互惠的。留意你给的和你收到的比例。" },
+  { n: "圣杯三", arc: "minor", suit: "圣杯", el: "水", num: "三 · 初果", kw: ["分享", "友谊", "社交"],
+    up: "分享与友谊：朋友间的快乐，社交圈活跃。",
+    down: "圈子过载或疏离：应酬太多，或与朋友断了联系。",
+    interp: "朋友是月老。把「我想脱单」告诉三个可信的人，渠道会自己打开。" },
+  { n: "圣杯四", arc: "minor", suit: "圣杯", el: "水", num: "四 · 停滞", kw: ["倦怠", "视而不见", "提不起劲"],
+    up: "情感倦怠：眼前的好意看不见，提不起劲。",
+    down: "走出倦怠：重新看见身边的机会。",
+    interp: "数一数最近错过的好意。那个被你忽略的主动，可能值得回应。" },
+  { n: "圣杯五", arc: "minor", suit: "圣杯", el: "水", num: "五 · 冲突", kw: ["失去", "遗憾", "聚焦缺失"],
+    up: "失去与遗憾：盯着打翻的杯子，忘了手里还剩的。",
+    down: "开始转身：愿意抬头，看剩下的资源。",
+    interp: "别为错过的人加戏。清点你现在拥有的，从那里再出发。" },
+  { n: "圣杯六", arc: "minor", suit: "圣杯", el: "水", num: "六 · 恢复", kw: ["怀旧", "纯真", "旧缘"],
+    up: "怀旧与纯真：旧人旧事浮现，久违的温暖。",
+    down: "困在过去：拿现在的人对比旧时光。",
+    interp: "回忆是参照不是住所。用它对照出「我要什么」，而不是「我失去了什么」。" },
+  { n: "圣杯七", arc: "minor", suit: "圣杯", el: "水", num: "七 · 考验", kw: ["幻想", "选项", "真假难辨"],
+    up: "幻想与选项：很多选择，但真假难辨。",
+    down: "落地：从幻想清单里挑一个真的去试。",
+    interp: "把择偶清单里砍掉五个虚的条件，剩下的才是你真正在意的。" },
+  { n: "圣杯八", arc: "minor", suit: "圣杯", el: "水", num: "八 · 精进", kw: ["离开", "寻找", "转身"],
+    up: "离开寻找：现有的不够，起身去找真正想要的。",
+    down: "不敢离开：明知不合适，还是留在原地。",
+    interp: "空着手出发好过抱着错的。走之前，给等待设一个最后期限。" },
+  { n: "圣杯九", arc: "minor", suit: "圣杯", el: "水", num: "九 · 临完成", kw: ["满足", "愿望", "自足"],
+    up: "愿望临成：情感满足，为自己骄傲。",
+    down: "表面满足：笑给外人看，心里空。",
+    interp: "你想要的快乐先自己给。自足的人才会吸引人，而不是抓人。" },
+  { n: "圣杯十", arc: "minor", suit: "圣杯", el: "水", num: "十 · 完成", kw: ["圆满", "家庭", "图景"],
+    up: "情感圆满：家与爱的图景完整。",
+    down: "理想化破裂或过载：期待太高，或为「完美关系」透支。",
+    interp: "幸福不是一次性到货。先经营好与家人的温度，你会知道爱长什么样。" },
+  { n: "圣杯侍从", arc: "minor", suit: "圣杯", el: "水", num: "侍从 · 学习", kw: ["讯息", "纯真", "回应"],
+    up: "纯真讯息：一个温柔的信号，值得认真回应。",
+    down: "害羞或装傻：有心事不敢说，或假装没感觉。",
+    interp: "如果有人递来好意，回一句谢谢和一句回应。让善意流动。" },
+  { n: "圣杯骑士", arc: "minor", suit: "圣杯", el: "水", num: "骑士 · 行动", kw: ["浪漫", "追求", "行动"],
+    up: "浪漫追求：带着心意靠近，把感觉说成行动。",
+    down: "空头浪漫：嘴甜却无行动，或情绪忽冷忽热。",
+    interp: "浪漫要落在具体的事上：一次赴约、一份小礼、一条不敷衍的消息。" },
+  { n: "圣杯皇后", arc: "minor", suit: "圣杯", el: "水", num: "皇后 · 滋养", kw: ["滋养", "温柔", "共情"],
+    up: "情感滋养：温柔而稳定，能照顾自己的感受。",
+    down: "情绪过载：太照顾别人，或情绪把人淹了。",
+    interp: "先照顾好自己再爱人。你平静时的温柔，比讨好更有力量。" },
+  { n: "圣杯国王", arc: "minor", suit: "圣杯", el: "水", num: "国王 · 掌控", kw: ["成熟", "包容", "表达"],
+    up: "情绪成熟：能接住自己的感受，也给别人空间。",
+    down: "情绪绑架：用感受控制局面，或压抑到爆发。",
+    interp: "会表达情绪的人更被珍惜。试着用「我感到…」代替「你总是…」。" },
+
+  // ───────── 宝剑（风 · 思维/冲突）─────────
+  { n: "宝剑一", arc: "minor", suit: "宝剑", el: "风", num: "Ace · 种子", kw: ["清醒", "突破", "真相"],
+    up: "清醒的突破：一个想法劈开迷雾，真相清晰。",
+    down: "想法混乱：思绪打架，越理越乱。",
+    interp: "把纠结写下来。写出来，脑子就少占内存。" },
+  { n: "宝剑二", arc: "minor", suit: "宝剑", el: "风", num: "二 · 选择", kw: ["僵持", "蒙眼", "权衡"],
+    up: "僵持的平衡：蒙眼挡住选择，假装没看见。",
+    down: "睁眼决定：摘下眼罩，面对必须做的选择。",
+    interp: "不做选择也是在选。给这个选择定一个截止时间。" },
+  { n: "宝剑三", arc: "minor", suit: "宝剑", el: "风", num: "三 · 初果", kw: ["心碎", "真相", "清醒"],
+    up: "心碎与真相：被戳破的痛，也是清醒的开始。",
+    down: "疗伤中：痛在愈合，别急着翻篇。",
+    interp: "痛过才懂自己要什么。给自己一点哀悼时间，然后说再见。" },
+  { n: "宝剑四", arc: "minor", suit: "宝剑", el: "风", num: "四 · 停滞", kw: ["休整", "静养", "暂停"],
+    up: "休整静养：暂时停战，恢复精力。",
+    down: "醒来或躺太久：该行动了，或逃避太久。",
+    interp: "休息是策略不是终点。给自己一个起床闹钟——包括感情上的。" },
+  { n: "宝剑五", arc: "minor", suit: "宝剑", el: "风", num: "五 · 冲突", kw: ["争执", "胜负", "代价"],
+    up: "惨胜之争：赢了面子，输了关系。",
+    down: "和解或反复：愿意放下争执，或旧账重提。",
+    interp: "有些架不必吵。问问自己：我要赢，还是要关系。" },
+  { n: "宝剑六", arc: "minor", suit: "宝剑", el: "风", num: "六 · 恢复", kw: ["过渡", "离开", "平静"],
+    up: "过渡远行：离开风浪，驶向平静的水域。",
+    down: "回流或滞留：回到旧问题，或迟迟不出发。",
+    interp: "低谷正在过去。带上教训，别带上旧包袱。" },
+  { n: "宝剑七", arc: "minor", suit: "宝剑", el: "风", num: "七 · 考验", kw: ["策略", "迂回", "独自行动"],
+    up: "迂回策略：独自行动，不完全亮牌。",
+    down: "被识破或坦白：藏着掖着被发现，或选择摊牌。",
+    interp: "策略有用，但藏太久会冷场。适时让人知道你的心意。" },
+  { n: "宝剑八", arc: "minor", suit: "宝剑", el: "风", num: "八 · 精进", kw: ["自我设限", "束缚", "盲区"],
+    up: "自我设限：绑住你的绳子，多数是自己系的。",
+    down: "松绑：意识到限制是可以解开的。",
+    interp: "列一个「我不能」清单，逐条问：谁规定的？多数答案是没有谁。" },
+  { n: "宝剑九", arc: "minor", suit: "宝剑", el: "风", num: "九 · 临完成", kw: ["焦虑", "失眠", "最坏剧本"],
+    up: "深夜焦虑：想太多，最坏剧本循环播放。",
+    down: "焦虑缓解：最糟的事并没有发生。",
+    interp: "焦虑爱在夜里放大。把担心的事写下来，白天再看，多半没那么可怕。" },
+  { n: "宝剑十", arc: "minor", suit: "宝剑", el: "风", num: "十 · 过载", kw: ["谷底", "终结", "尽头"],
+    up: "谷底终结：事情到最糟，也到尽头。",
+    down: "触底反弹：正在爬起来，虽然还疼。",
+    interp: "跌到谷底，之后每一步都是向上。旧的结束是新的起点。" },
+  { n: "宝剑侍从", arc: "minor", suit: "宝剑", el: "风", num: "侍从 · 学习", kw: ["好奇", "提问", "观察"],
+    up: "好奇学习：求知欲强，用提问接近人。",
+    down: "浮躁或八卦：东问西问却不深入。",
+    interp: "真诚的提问是最好的开场白。多问「为什么」，少猜「是不是」。" },
+  { n: "宝剑骑士", arc: "minor", suit: "宝剑", el: "风", num: "骑士 · 行动", kw: ["冲锋", "直言", "速度"],
+    up: "冲锋行动：想到就做，语速快、动作猛。",
+    down: "鲁莽伤人或迟滞：话伤人，或想了不做。",
+    interp: "行动力是你的天赋，配一点倾听就更好了。先说后听，各一半。" },
+  { n: "宝剑皇后", arc: "minor", suit: "宝剑", el: "风", num: "皇后 · 滋养", kw: ["清醒", "边界", "通透"],
+    up: "清醒边界：看得透，也守得住自己的线。",
+    down: "锋利或心软：话太利，或底线一退再退。",
+    interp: "边界是爱的说明书。清楚地告诉对方你要什么、不要什么。" },
+  { n: "宝剑国王", arc: "minor", suit: "宝剑", el: "风", num: "国王 · 掌控", kw: ["理性", "决策", "冷静"],
+    up: "理性权威：冷静决策，用逻辑拆解难题。",
+    down: "冷漠或犹豫：只讲理不讲情，或迟迟不拍板。",
+    interp: "感情需要一点理性，也需要一点温度。决定可以用脑，表达要用点心。" },
+
+  // ───────── 星币（土 · 身体/金钱/技能）─────────
+  { n: "星币一", arc: "minor", suit: "星币", el: "土", num: "Ace · 种子", kw: ["机会", "落地", "开始"],
+    up: "机会种子：一个真实可落地的开始，钱、健康或技能。",
+    down: "种子埋浅：机会在，但没好好栽培。",
+    interp: "感情也需要基础建设：状态、时间、空间。先给自己排出一段可约会的空档。" },
+  { n: "星币二", arc: "minor", suit: "星币", el: "土", num: "二 · 选择", kw: ["平衡", "多线", "权衡"],
+    up: "动态平衡：多线并行，来回权衡。",
+    down: "失衡：顾此失彼，手忙脚乱。",
+    interp: "忙不是没空的借口。把「约会」排进日程表，像开会一样认真。" },
+  { n: "星币三", arc: "minor", suit: "星币", el: "土", num: "三 · 初果", kw: ["协作", "技艺", "认可"],
+    up: "协作初果：各展所长，作品被认可。",
+    down: "协作不畅：配合度差，成果打折。",
+    interp: "恋爱是两个人的项目。先学会在工作/生活里与人协作。" },
+  { n: "星币四", arc: "minor", suit: "星币", el: "土", num: "四 · 停滞", kw: ["守成", "握紧", "怕失去"],
+    up: "守成握紧：抓得很牢，害怕失去。",
+    down: "松开手：开始愿意分享与流动。",
+    interp: "攥紧的拳头接不住礼物。安全感不是靠抓来的。" },
+  { n: "星币五", arc: "minor", suit: "星币", el: "土", num: "五 · 冲突", kw: ["匮乏", "困境", "求助"],
+    up: "匮乏与困境：感觉被拒之门外，又冷又穷。",
+    down: "走出匮乏：困境松动，援助出现。",
+    interp: "匮乏感会让人不敢靠近。先安顿好自己的生活，别指望爱情救穷。" },
+  { n: "星币六", arc: "minor", suit: "星币", el: "土", num: "六 · 恢复", kw: ["给予", "接收", "流动"],
+    up: "给予与接收：资源流动，有人帮也有人受。",
+    down: "不平等的流动：付出没回报，或欠债难还。",
+    interp: "接受帮助不丢人。允许别人对你好，是关系的开始。" },
+  { n: "星币七", arc: "minor", suit: "星币", el: "土", num: "七 · 考验", kw: ["耐心", "等待收成", "投入"],
+    up: "耐心等待收成：投入需要时间，急不来。",
+    down: "急躁或弃收：等不及，或半途而废。",
+    interp: "你在自己身上的投入不会白费。给它一个季度，再验收。" },
+  { n: "星币八", arc: "minor", suit: "星币", el: "土", num: "八 · 精进", kw: ["打磨", "专注", "熟能生巧"],
+    up: "精进打磨：专注一件事，把技艺练到熟。",
+    down: "敷衍或钻牛角尖：应付了事，或死磕细节。",
+    interp: "把「成为更好的自己」落成一个可练的小事，每天二十分钟。" },
+  { n: "星币九", arc: "minor", suit: "星币", el: "土", num: "九 · 临完成", kw: ["独立", "丰盛", "自得"],
+    up: "独立丰盛：靠自己活得漂亮，怡然自得。",
+    down: "孤独或过度独立：什么都能自己扛，谁也插不进手。",
+    interp: "独立是魅力，但留一扇门。让人有机会帮你一个小忙。" },
+  { n: "星币十", arc: "minor", suit: "星币", el: "土", num: "十 · 完成", kw: ["传承", "富足", "长久"],
+    up: "传承与富足：家族的稳定，长久的积累。",
+    down: "框架束缚：被家与传统的期待压住。",
+    interp: "家和稳定是底气，不必是枷锁。你可以既有根，又走自己的路。" },
+  { n: "星币侍从", arc: "minor", suit: "星币", el: "土", num: "侍从 · 学习", kw: ["踏实", "开始学", "积累"],
+    up: "踏实学习：认真开始学一件事，慢慢上手。",
+    down: "懒散拖延：三天打鱼，两天晒网。",
+    interp: "从小处积累。每周固定一次出门认识人的机会，长期主义赢面大。" },
+  { n: "星币骑士", arc: "minor", suit: "星币", el: "土", num: "骑士 · 行动", kw: ["稳步", "可靠", "兑现"],
+    up: "稳步推进：节奏慢但可靠，说到做到。",
+    down: "停滞或死板：太慢没火花，或只会照章办事。",
+    interp: "稳是你的加分项，别把它当缺点。用行动兑现小承诺，比甜言蜜语可靠。" },
+  { n: "星币皇后", arc: "minor", suit: "星币", el: "土", num: "皇后 · 滋养", kw: ["务实", "过日子", "温暖"],
+    up: "务实滋养：把日子过好，温暖可落地。",
+    down: "过度操劳或疏于生活：只顾别人，或生活乱糟糟。",
+    interp: "会过日子的人自带吸引力。把你的一日三餐、房间状态照顾好。" },
+  { n: "星币国王", arc: "minor", suit: "星币", el: "土", num: "国王 · 掌控", kw: ["经营", "成熟", "负责"],
+    up: "资源管理：成熟地经营一切，值得托付。",
+    down: "吝啬或失控：对人小气，或财务生活失控。",
+    interp: "管理好时间与金钱，是成年人的情书。先对自己负责。" },
+];
+
+</script>
+  <script>
+/* 塔罗小馆 app.js：抽牌算法移植自 skill 的 scripts/draw.py + 页面交互 */
+(function () {
+  "use strict";
+
+  /* ── 牌库（与 draw.py 一致）── */
+  var MAJORS = ("愚者 魔术师 女祭司 女皇 皇帝 教皇 恋人 战车 力量 隐士 命运之轮 正义 " +
+    "倒吊人 死神 节制 恶魔 高塔 星星 月亮 太阳 审判 世界").split(" ");
+  var SUITS = { "权杖": "火", "圣杯": "水", "宝剑": "风", "星币": "土" };
+  var RANKS = "一 二 三 四 五 六 七 八 九 十 侍从 骑士 皇后 国王".split(" ");
+  var MINORS = [];
+  Object.keys(SUITS).forEach(function (s) { RANKS.forEach(function (r) { MINORS.push(s + r); }); });
+  var ELEMENTS = { 愚者: "风", 魔术师: "风", 女祭司: "水", 女皇: "土", 皇帝: "火", 教皇: "土", 恋人: "风", 战车: "水", 力量: "火", 隐士: "土", 命运之轮: "火", 正义: "风", 倒吊人: "水", 死神: "水", 节制: "火", 恶魔: "土", 高塔: "火", 星星: "风", 月亮: "水", 太阳: "火", 审判: "火", 世界: "土" };
+  MINORS.forEach(function (c) { ELEMENTS[c] = SUITS[c.slice(0, 2)]; });
+  var CARDS = MAJORS.concat(MINORS);
+
+  /* ── 牌阵（与 draw.py 一致：位置, 是否关键位, 是否正位加权）── */
+  var SPREADS = {
+    single: { name: "单张牌", pos: [["当前指引", 1, 0]] },
+    three: { name: "三牌阵", pos: [["过去", 0, 0], ["现在", 1, 0], ["未来", 0, 1]] },
+    diamond: { name: "五牌阵", pos: [["核心", 1, 0], ["根源", 0, 0], ["阻力", 0, 0], ["潜力", 0, 0], ["建议", 1, 1]] },
+    moon: { name: "月亮牌阵", pos: [["新月意图", 1, 0], ["上弦行动", 0, 0], ["满月觉察", 1, 0], ["下弦释放", 0, 0]] },
+    horseshoe: { name: "马蹄形", pos: [["远期过去", 0, 0], ["近期过去", 0, 0], ["当前", 1, 0], ["近期未来", 0, 0], ["外部影响", 1, 0], ["建议", 0, 1], ["结果", 1, 1]] },
+    celtic: { name: "凯尔特十字", pos: [["核心", 1, 0], ["交叉", 0, 0], ["意识目标", 0, 0], ["根基过去", 0, 0], ["近期过去", 1, 0], ["近期未来", 0, 0], ["自我", 0, 0], ["环境", 0, 0], ["希望与恐惧", 0, 0], ["结果", 1, 1]] },
+  };
+
+  /* 位置参考解读提示 */
+  var POS_HINT = {
+    "当前指引": "此刻最值得你看见的讯息。",
+    "过去": "已经发生的影响，正在塑造此刻的你。",
+    "现在": "你当下的真实状态。",
+    "未来": "能量趋势，不是定论——你的选择会改变它。",
+    "核心": "整件事的核心所在。",
+    "根源": "表面之下的深层根源。",
+    "阻力": "挡住你的力量。",
+    "潜力": "还没被你用起来的资源。",
+    "建议": "牌给出的、本周可执行的下一步。",
+    "新月意图": "值得种下的意图种子。",
+    "上弦行动": "需要你采取行动的地方。",
+    "满月觉察": "需要你如实看见的真相。",
+    "下弦释放": "需要放下与释放的部分。",
+    "远期过去": "较远的过去埋下的伏笔。",
+    "近期过去": "最近刚发生的来路。",
+    "当前": "此刻的能量状态。",
+    "近期未来": "接下来短期的走向。",
+    "外部影响": "环境与他人带来的影响。",
+    "结果": "若维持现状，能量将流向的方向。",
+    "交叉": "横在核心之上、助推或阻碍的力量。",
+    "意识目标": "你头脑里认定的目标。",
+    "根基过去": "地基与过去的沉淀。",
+    "自我": "你如何看待自己、如何呈现自己。",
+    "环境": "你身处的环境氛围。",
+    "希望与恐惧": "内心深处的期待与担忧。",
+  };
+
+  var TIME = { morning: ["火", "风"], afternoon: ["水", "土"], night: ["major"] };
+  var TIME_NAME = { morning: "morning · 晨", afternoon: "afternoon · 昼", night: "night · 夜" };
+
+  /* 指示物：三堆牌，各自守护 */
+  var SIG_TYPES = {
+    数字: { pile: 1, ph: "写下你想到的数字（如 7）" },
+    物品: { pile: 2, ph: "写下你身边的物品（如钥匙、戒指）" },
+    食物: { pile: 3, ph: "写下你喜欢的食物（如苹果）" },
+  };
+
+  /* ── 随机与种子（Web 版：crypto 随机源 + 哈希种子，可复现）── */
+  function cyrb128(str) {
+    var h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+    for (var i = 0, k; i < str.length; i++) {
+      k = str.charCodeAt(i);
+      h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+      h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+      h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+      h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+    }
+    h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+    h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+    h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+    h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+    h1 ^= h2 ^ h3 ^ h4; h2 ^= h1; h3 ^= h1; h4 ^= h1;
+    return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeSeed(question, salt) {
+    var randBytes = "";
+    if (window.crypto && crypto.getRandomValues) {
+      var buf = new Uint8Array(32); crypto.getRandomValues(buf);
+      randBytes = Array.prototype.join.call(buf, ",");
+    }
+    var s = cyrb128(randBytes + Date.now().toString() + question + "||" + salt);
+    return (s[0] * 4294967296 + s[1]) >>> 0;
+  }
+  function getTimeFactor() {
+    var h = new Date().getHours();
+    return h >= 6 && h < 12 ? "morning" : h < 18 ? "afternoon" : "night";
+  }
+  function weight(card, key, boosted) {
+    var major = MAJORS.indexOf(card) !== -1;
+    var base = (parseInt(key, 10) && major) ? 60 / 28 : 1.0;
+    var hit = (boosted.indexOf("major") !== -1 && major) || (boosted.indexOf(ELEMENTS[card]) !== -1);
+    return base * (hit ? 1.08 : 1.0);
+  }
+  function drawCards(spreadKey, question, seed, timeFactor, salt) {
+    var cfg = SPREADS[spreadKey];
+    var finalSeed = seed == null ? makeSeed(question, salt || "") : seed;
+    var finalFactor = timeFactor || getTimeFactor();
+    var rng = mulberry32(finalSeed);
+    var pool = CARDS.slice();
+    var boosted = TIME[finalFactor];
+    var cards = [];
+    cfg.pos.forEach(function (item) {
+      var name = item[0], key = item[1], upright = item[2];
+      var total = 0, w = [];
+      pool.forEach(function (c) { var x = weight(c, key, boosted); w.push(x); total += x; });
+      var r = rng() * total, picked = null, acc = 0;
+      for (var i = 0; i < pool.length; i++) { acc += w[i]; if (r < acc) { picked = pool[i]; break; } }
+      pool.splice(pool.indexOf(picked), 1);
+      cards.push({
+        position: name,
+        card: picked,
+        orientation: rng() < (upright ? 0.7 : 0.6) ? "正位" : "逆位",
+        is_major: MAJORS.indexOf(picked) !== -1,
+      });
+    });
+    return { seed: finalSeed, spread: spreadKey, spread_name: cfg.name, question: question, time_factor: finalFactor, cards: cards };
+  }
+
+  /* ── 牌义查找 ── */
+  var DATA = window.CARDS_DATA || [];
+  function cardInfo(name) {
+    for (var i = 0; i < DATA.length; i++) if (DATA[i].n === name) return DATA[i];
+    return null;
+  }
+  var ELEM_NAME = { 火: "火 · 行动/创造", 水: "水 · 情感/关系", 风: "风 · 思维/冲突", 土: "土 · 身体/金钱/技能" };
+  var ELEM_COLOR = { 火: "#f59f00", 水: "#3bc9db", 风: "#9775fa", 土: "#69db7c" };
+
+  /* ── 状态 ── */
+  var state = { spread: "single", question: "", sig: { type: null, value: "" }, draw: null, flipped: 0, total: 0 };
+
+  /* ── DOM ── */
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function renderSpreadChips() {
+    var box = $("spread-chips");
+    box.innerHTML = "";
+    Object.keys(SPREADS).forEach(function (k) {
+      var btn = el("button", "chip" + (state.spread === k ? " active" : ""), SPREADS[k].name);
+      btn.onclick = function () {
+        state.spread = k;
+        renderSpreadChips();
+      };
+      box.appendChild(btn);
+    });
+  }
+
+  function renderSigChips() {
+    var box = $("sig-chips");
+    box.innerHTML = "";
+    Object.keys(SIG_TYPES).forEach(function (k) {
+      var btn = el("button", "chip" + (state.sig.type === k ? " active" : ""), k);
+      btn.onclick = function () {
+        if (state.sig.type === k) {
+          state.sig.type = null;
+          state.sig.value = "";
+        } else {
+          state.sig.type = k;
+          state.sig.value = "";
+        }
+        renderSigChips();
+      };
+      box.appendChild(btn);
+    });
+    var input = $("sig-value");
+    if (state.sig.type) {
+      input.hidden = false;
+      input.placeholder = SIG_TYPES[state.sig.type].ph;
+    } else {
+      input.hidden = true;
+      input.value = "";
+    }
+  }
+
+  function renderCards() {
+    var d = state.draw, area = $("result-area"), grid = $("cards-grid"), meta = $("draw-meta");
+    grid.innerHTML = "";
+    state.flipped = 0; state.total = d.cards.length;
+    meta.innerHTML = "";
+    meta.appendChild(el("span", "meta-chip", "牌阵：" + d.spread_name));
+    meta.appendChild(el("span", "meta-chip", "时段：" + TIME_NAME[d.time_factor]));
+    if (state.sig.type) {
+      meta.appendChild(el("span", "meta-chip", "指示物：" + state.sig.type + (state.sig.value ? " · " + state.sig.value : "") + "（第 " + SIG_TYPES[state.sig.type].pile + " 堆）"));
+    } else {
+      meta.appendChild(el("span", "meta-chip", "指示物：未选"));
+    }
+    meta.appendChild(el("span", "meta-chip", "seed：" + d.seed));
+    if (d.question) meta.appendChild(el("span", "meta-chip", "问题：" + d.question));
+
+    d.cards.forEach(function (c, i) {
+      var info = cardInfo(c.card);
+      var cardEl = el("div", "card");
+      cardEl.style.setProperty("--i", i);
+      cardEl.innerHTML =
+        '<div class="card-inner">' +
+        '<div class="card-face card-back"><span class="back-star">✦</span></div>' +
+        '<div class="card-face card-front" style="--ec:' + ELEM_COLOR[info.el] + '">' +
+        '<span class="front-el">' + info.el + '</span>' +
+        '<span class="front-name">' + c.card + '</span>' +
+        '<span class="front-ori ' + (c.orientation === "逆位" ? "rev" : "") + '">' + c.orientation + '</span>' +
+        '</div></div>';
+      cardEl.onclick = function () {
+        if (!cardEl.classList.contains("flipped")) {
+          cardEl.classList.add("flipped");
+          state.flipped++;
+          updateHint();
+        } else {
+          scrollToInterp(i);
+        }
+      };
+      grid.appendChild(cardEl);
+    });
+    area.hidden = false;
+    area.scrollIntoView({ behavior: "smooth", block: "start" });
+    updateHint();
+    renderSummary();
+    renderInterps();
+    renderConclusion();
+  }
+
+  function updateHint() {
+    var h = $("flip-hint");
+    if (state.flipped < state.total) {
+      h.textContent = "轻触牌面翻开（" + state.flipped + "/" + state.total + "），点已翻开的牌可跳转到对应解读";
+    } else {
+      h.textContent = "已全部翻开 ✦ 牌意与参考解读见下方，结论在最后";
+    }
+  }
+
+  function scrollToInterp(i) {
+    var item = document.getElementById("interp-" + i);
+    if (!item) return;
+    item.scrollIntoView({ behavior: "smooth", block: "center" });
+    item.classList.remove("flash");
+    void item.offsetWidth;
+    item.classList.add("flash");
+  }
+
+  function renderSummary() {
+    var list = $("summary-list");
+    list.innerHTML = "";
+    state.draw.cards.forEach(function (c, i) {
+      var li = el("li", "summary-item");
+      var posSpan = el("span", "sum-pos", c.position);
+      var nameSpan = el("span", "sum-name", c.card + " · " + c.orientation);
+      li.appendChild(posSpan); li.appendChild(nameSpan);
+      li.onclick = function () { scrollToInterp(i); };
+      list.appendChild(li);
+    });
+  }
+
+  function renderInterps() {
+    var box = $("interp-list");
+    box.innerHTML = "";
+    state.draw.cards.forEach(function (c, i) {
+      var info = cardInfo(c.card);
+      var isUp = c.orientation === "正位";
+      var item = el("div", "interp-item");
+      item.id = "interp-" + i;
+
+      var head = el("div", "interp-head");
+      head.appendChild(el("span", "interp-pos", c.position));
+      head.appendChild(el("span", "interp-name", c.card + " · " + c.orientation));
+      item.appendChild(head);
+
+      var arc = info.arc === "major" ? "大阿卡纳 · " + info.stage : info.suit + " · " + info.num;
+      item.appendChild(el("p", "interp-meta", arc + " ｜ " + ELEM_NAME[info.el]));
+
+      var meaning = el("p", "interp-meaning");
+      var ml = el("span", "interp-label" + (isUp ? "" : " rev"), "牌意 · " + c.orientation);
+      meaning.appendChild(ml);
+      meaning.appendChild(document.createTextNode(isUp ? info.up : info.down));
+      item.appendChild(meaning);
+
+      var ref = el("p", "interp-ref");
+      var rl = el("span", "interp-label", "参考解读");
+      ref.appendChild(rl);
+      ref.appendChild(document.createTextNode((POS_HINT[c.position] || "该位置的讯息。") + info.interp));
+      item.appendChild(ref);
+
+      box.appendChild(item);
+    });
+  }
+
+  var EL_SUIT = { 火: "权杖·行动", 水: "圣杯·情感", 风: "宝剑·思维", 土: "星币·现实" };
+  var EL_HINT = { 火: "行动与热情", 水: "情感与表达", 风: "思考与沟通", 土: "现实与根基" };
+
+  function renderConclusion() {
+    var d = state.draw, cards = d.cards, box = $("conclusion-body");
+    box.innerHTML = "";
+    var elCount = { 火: 0, 水: 0, 风: 0, 土: 0 };
+    var majors = 0;
+    cards.forEach(function (c) {
+      if (c.is_major) majors++;
+      elCount[cardInfo(c.card).el]++;
+    });
+    var total = cards.length;
+    var parts = [];
+
+    if (total >= 3) {
+      var dominant = Object.keys(elCount).filter(function (e) { return elCount[e] >= 3; });
+      if (dominant.length) {
+        parts.push("本阵以「" + dominant.map(function (e) { return EL_SUIT[e] + "（" + elCount[e] + " 张）"; }).join("、") + "」为主导，这段时间的主旋律是" + dominant.map(function (e) { return EL_SUIT[e]; }).join("与") + "。");
+      } else {
+        parts.push("四元素分布较均衡，局面由多种能量共同推动，宜多线观照。");
+      }
+      var absent = Object.keys(elCount).filter(function (e) { return elCount[e] === 0; });
+      if (absent.length) {
+        parts.push("「" + absent.map(function (e) { return EL_SUIT[e]; }).join("」「") + "」能量缺席，是被忽视的部分：记得补上" + absent.map(function (e) { return EL_HINT[e]; }).join("与") + "。");
+      }
+    } else {
+      parts.push("小牌阵以抽中的牌为镜，聚焦当下这一件事即可，不必展开全局。");
+    }
+
+    var ratio = majors / total;
+    if (ratio > 0.5) parts.push("大阿卡纳过半（" + majors + "/" + total + "），这局带重大转折的气息，重要的议题正在展开，值得认真对待。");
+    else if (ratio >= 0.3) parts.push("大阿卡纳占比 " + Math.round(ratio * 100) + "%，命运与选择并存——既有趋势，也有你可把握的主动。");
+    else parts.push("大阿卡纳较少（" + majors + "/" + total + "），这局主要由日常选择主导，主动权在你手里。");
+
+    var advice = null, result = null;
+    cards.forEach(function (c) {
+      if (!advice && (c.position === "建议" || c.position === "上弦行动" || c.position === "当前指引")) advice = c;
+      if (!result && c.position === "结果") result = c;
+    });
+    if (advice) {
+      parts.push("行动出口（" + advice.position + "位 · " + advice.card + " " + advice.orientation + "）：" + cardInfo(advice.card).interp);
+    }
+    if (result) {
+      var ri = cardInfo(result.card);
+      parts.push("趋势（若维持现状 · 结果位 · " + result.card + " " + result.orientation + "）：" + (result.orientation === "正位" ? ri.up : ri.down) + " 这不是定论——你的选择会改变流向。");
+    }
+    parts.push("牌面反映的是当下能量，不是既定的命运。主权在你：从最小的一步开始，走向就会不同。");
+
+    parts.forEach(function (t) { box.appendChild(el("p", "conclusion-p", t)); });
+  }
+
+  /* ── 事件 ── */
+  function onDraw() {
+    var q = $("question").value.trim();
+    state.question = q;
+    var salt = "";
+    if (state.sig.type) {
+      var st = SIG_TYPES[state.sig.type];
+      salt = "sig:" + state.sig.type + ":" + state.sig.value.trim() + ":pile" + st.pile;
+    }
+    state.draw = drawCards(state.spread, q, null, null, salt);
+    renderCards();
+  }
+
+  function init() {
+    renderSpreadChips();
+    renderSigChips();
+    $("draw-btn").onclick = onDraw;
+    $("question").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") onDraw();
+    });
+    $("sig-value").addEventListener("input", function () {
+      state.sig.value = $("sig-value").value.trim();
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+
+</script>
+</body>
+</html>
